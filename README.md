@@ -5,13 +5,13 @@ Hosted dashboard version of the discovery/ranking half of
 Vercel Cron job + Postgres (Neon) + a Next.js dashboard, since the Claude Code
 CLI workflow itself can't run inside a serverless function.
 
-**Scope — discovery and ranking only.** This never drafts a CV/cover letter,
-never compiles LaTeX, and never sends anything. Treat a "Strong Fit" entry
-here the same way you'd treat a local `/rank` shortlist: a lead to review,
-then apply manually (the local `ai-job-search` `/apply` flow stays the
-better-reviewed path for that step — drafter/reviewer agents, posting
-integrity gate, ATS text-layer verification — none of which this app
-reimplements).
+**Scope — discovery, ranking, and resume drafting. Never sends anything.**
+This app never submits an application. A "Tailor resume" click produces a
+*draft* PDF for you to review and send yourself; treat a "Strong Fit" entry
+and its draft resume the same way you'd treat a local `/rank` shortlist and
+an unreviewed `/apply` draft — the local `ai-job-search` `/apply` flow stays
+the better-reviewed path (drafter/reviewer agents, posting integrity gate,
+ATS text-layer verification — none of which this app reimplements).
 
 ## What's here
 
@@ -19,10 +19,40 @@ reimplements).
   freehire.me's public job API (same source `freehire-search` uses locally),
   scores each new posting against your profile via the Anthropic API, upserts
   into Postgres.
-- `app/page.tsx` — dashboard reading the `jobs` table, ranked highest first.
-- `lib/schema.sql` — the one table this needs.
-- `lib/profile.ts` — your candidate profile, read from an env var (never
-  committed).
+- `app/api/jobs/[id]/tailor/route.ts` — generates a tailored resume PDF
+  on demand for one job (see "Resume tailoring" below).
+- `app/page.tsx` — dashboard reading the `jobs` table, ranked highest first,
+  with an Apply link and a "Tailor resume" button per job.
+- `lib/schema.sql` — the two tables/columns this needs.
+- `lib/profile.ts` — your candidate profile (for scoring), read from an env
+  var (never committed).
+- `lib/resume-data.ts` — your actual resume content (for tailoring), same
+  env-var pattern.
+- `lib/tailor.ts` — the tailoring call and its fabrication guards (see below).
+- `lib/resume-pdf.tsx` — renders a `TailoredResume` to PDF via
+  `@react-pdf/renderer` (pure JS, no LaTeX/headless-browser dependency, so it
+  actually runs in a Vercel serverless function).
+
+## Resume tailoring
+
+Clicking "Tailor resume (draft)" on a job calls `/api/jobs/<id>/tailor`,
+which returns a PDF directly (opens in a new tab). It is designed so the
+model cannot fabricate anything:
+
+- **Bullets are never reworded.** The model only selects and reorders which
+  of your real, verbatim bullets to show per role — it cannot change their
+  wording, numbers, or claims.
+- **Skill categories are only reordered**, never invented or edited.
+- **The summary is the one freely-written field** — and it's checked after
+  the fact: every number appearing in the generated summary must already
+  appear somewhere in your real resume, or the tailored summary is discarded
+  and your original summary is used verbatim instead (`summaryFallbackUsed`
+  in the response data signals when this happened).
+- Any experience entry or bullet index the model names that doesn't match
+  your real resume is silently dropped rather than trusted.
+
+This is still a **draft for your review**, not a reviewed, ATS-verified,
+ready-to-send document the way local `/apply`'s output is.
 
 ## Setup
 
@@ -48,7 +78,11 @@ reimplements).
 4. **Your profile.** Set `PROFILE_JSON` — see `lib/profile.ts` for the shape
    and `.env.example` for a filled-in example. This is personal data: env var
    only, never commit it.
-5. Copy `.env.example` to `.env.local` for local dev with the same values.
+5. **Your resume.** Set `RESUME_JSON` — see `lib/resume-data.ts` for the shape
+   and `.env.example` for a filled-in example. Also personal data: env var
+   only. Only needed if you want the "Tailor resume" button to work; the rest
+   of the app functions without it.
+6. Copy `.env.example` to `.env.local` for local dev with the same values.
 
 ## Local dev
 
@@ -76,14 +110,14 @@ npx vercel
 
 or connect the repo in the Vercel dashboard. The `crons` entry in
 `vercel.json` (Monday and Wednesday, 16:00 UTC — 8am PST) only runs on
-Vercel's hosting, not locally
+Vercel's hosting, not locally or on a preview deployment's git branch other
+than production by default.
 
 > Vercel Cron schedules are UTC-only, with no timezone/DST awareness. 16:00
 > UTC is 8am **standard** time (PST, UTC-8). Once Pacific time switches to
 > PDT (UTC-7) in spring, this will fire at 9am local instead of 8am until the
 > schedule is manually shifted to `0 15 * * 1,3` — there's no way to encode
 > "always 8am Pacific" in a single cron expression.
-or on a preview deployment's git branch other than production by default.
 
 ## Known limitations (read before trusting the shortlist)
 
@@ -98,6 +132,16 @@ or on a preview deployment's git branch other than production by default.
   deterministic pre-filter. Treat a result with an oddly-phrased description
   with extra suspicion.
 - **No second-reviewer step.** `/apply` locally runs a drafter *and* a
-  reviewer agent. This app's scoring is a single model call, same as local
-  `/rank` (which is explicitly a triage score, not a final evaluation) — not
-  a reason to skip `/apply`'s full evaluation before acting on a result here.
+  reviewer agent. This app's scoring and tailoring are each a single model
+  call (with fabrication guards on tailoring - see above - but no
+  independent reviewer checking the result).
+- **No authentication on any route.** The dashboard and the tailor endpoint
+  are both unauthenticated - anyone with your deployment's URL can view your
+  shortlist and generate a resume PDF with your real contact details. Fine
+  for a quick personal project behind an obscure URL; add real auth (e.g.
+  Vercel's own password protection on the project, or a proper auth
+  provider) before sharing the link with anyone or relying on it staying
+  private.
+- **No ATS text-layer verification.** The local workflow's `verify_pdf.py`
+  confirms a compiled PDF's embedded text layer is what an ATS parser would
+  actually read. This app's PDF output hasn't been checked that way.

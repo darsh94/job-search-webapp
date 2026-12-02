@@ -26,6 +26,7 @@ export interface JobRow {
   location: string | null
   url: string
   portal: string
+  description: string | null
   posted_date: string | null
   deadline: string | null
   status: "new" | "ranked" | "applied" | "expired" | "unreachable"

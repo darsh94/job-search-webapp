@@ -94,6 +94,14 @@ export default async function Home() {
                 >
                   Apply →
                 </a>
+                <a
+                  href={`/api/jobs/${job.id}/tailor`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-md border border-zinc-300 px-3 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  Tailor resume (draft)
+                </a>
               </div>
             </div>
           </li>

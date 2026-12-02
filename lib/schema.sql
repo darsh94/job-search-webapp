@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   location         TEXT,
   url              TEXT NOT NULL,
   portal           TEXT NOT NULL,
+  description      TEXT,                     -- full posting text, needed for resume tailoring
   posted_date      DATE,
   deadline         DATE,
   status           TEXT NOT NULL DEFAULT 'new'
@@ -27,3 +28,7 @@ CREATE TABLE IF NOT EXISTS jobs (
 CREATE INDEX IF NOT EXISTS jobs_status_idx ON jobs (status);
 CREATE INDEX IF NOT EXISTS jobs_rank_score_idx ON jobs (rank_score DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS jobs_created_at_idx ON jobs (created_at DESC);
+
+-- Migration for a database that already ran this file before the
+-- `description` column (and resume tailoring) existed. Safe to re-run.
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS description TEXT;

@@ -36,8 +36,8 @@ export async function GET(request: NextRequest) {
         const result = await scoreFit(profile, { title: job.title, company: job.company, description: job.description })
 
         await sql`
-          INSERT INTO jobs (id, title, company, location, url, portal, posted_date, status, rank_score, rank_verdict, strengths, gaps)
-          VALUES (${id}, ${job.title}, ${job.company}, ${job.location}, ${job.url}, 'freehire',
+          INSERT INTO jobs (id, title, company, location, url, portal, description, posted_date, status, rank_score, rank_verdict, strengths, gaps)
+          VALUES (${id}, ${job.title}, ${job.company}, ${job.location}, ${job.url}, 'freehire', ${job.description ?? null},
                   ${job.posted_at ?? null}, 'ranked', ${result.score}, ${result.verdict},
                   ${JSON.stringify(result.strengths)}, ${JSON.stringify(result.gaps)})
           ON CONFLICT (id) DO NOTHING
