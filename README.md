@@ -54,6 +54,32 @@ model cannot fabricate anything:
 This is still a **draft for your review**, not a reviewed, ATS-verified,
 ready-to-send document the way local `/apply`'s output is.
 
+## Hard requirements: US location and H1B sponsorship
+
+Every scored posting is also checked against two hard requirements, same
+PASS/FAIL/FLAG convention as ai-job-search's local `/rank` location/language
+gates:
+
+- **US location** is filtered at the source — the freehire search itself
+  only requests `countries=us` postings, so this is a real filter, not a
+  post-hoc guess from posting text. A `FAIL` from the model (e.g. a posting
+  that's ambiguously tagged but clearly requires relocating outside the US)
+  still excludes it as a backstop; `FLAG` (unclear) keeps it ranked with a
+  visible ⚠ marker.
+- **H1B/visa sponsorship** has no structured field anywhere in freehire's
+  API — it's inferred by the scoring model from the posting text alone, and
+  the policy here is **deliberately strict**: both `FAIL` (explicitly no
+  sponsorship) *and* `FLAG` (not mentioned either way) exclude the job.
+  Only an explicit, stated offer of sponsorship survives as `PASS`. Since
+  most postings never mention sponsorship at all, this means **most
+  postings get excluded** — the tradeoff of "must support H1B sponsorship"
+  taken literally, rather than "flag it so I can judge for myself" the way
+  location ambiguity is handled.
+
+Excluded jobs are still recorded (`status: 'excluded'`, with
+`exclusion_reason`) so they're never re-scored on a later run, but they
+never appear on the dashboard, which only shows `status: 'ranked'`.
+
 ## Setup
 
 1. **Database.** In the Vercel dashboard, add a Postgres (Neon) database to

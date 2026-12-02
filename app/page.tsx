@@ -73,11 +73,9 @@ export default async function Home() {
                     ⚠ location
                   </span>
                 )}
-                {job.sponsorship_verdict === "FLAG" && (
-                  <span title="Posting doesn't mention H1B/visa sponsorship either way" className="ml-1.5 text-amber-600 dark:text-amber-400">
-                    ⚠ sponsorship
-                  </span>
-                )}
+                {/* No sponsorship FLAG marker: sponsorship excludes on FAIL *and* FLAG
+                    (see the cron route's comment), so every job that reaches 'ranked'
+                    is sponsorship_verdict === "PASS" by construction - nothing to flag. */}
                 <div className="text-sm text-zinc-500">
                   {job.company ?? "Unknown company"}
                   {job.location ? ` · ${job.location}` : ""}
