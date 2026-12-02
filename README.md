@@ -67,14 +67,14 @@ gates:
   still excludes it as a backstop; `FLAG` (unclear) keeps it ranked with a
   visible ⚠ marker.
 - **H1B/visa sponsorship** has no structured field anywhere in freehire's
-  API — it's inferred by the scoring model from the posting text alone, and
-  the policy here is **deliberately strict**: both `FAIL` (explicitly no
-  sponsorship) *and* `FLAG` (not mentioned either way) exclude the job.
-  Only an explicit, stated offer of sponsorship survives as `PASS`. Since
-  most postings never mention sponsorship at all, this means **most
-  postings get excluded** — the tradeoff of "must support H1B sponsorship"
-  taken literally, rather than "flag it so I can judge for myself" the way
-  location ambiguity is handled.
+  API — it's inferred by the scoring model from the posting text alone.
+  `FAIL` (posting explicitly states no sponsorship) excludes the job;
+  `FLAG` (sponsorship isn't mentioned either way — the common case, since
+  most postings don't address it) keeps the job ranked with a visible ⚠
+  marker so you judge it per-posting, same as location ambiguity. A
+  stricter FAIL-or-FLAG-excludes policy was tried and reverted after a live
+  test excluded 10/10 real postings — see the cron route's comment for
+  details if you want to re-tighten this later.
 
 Excluded jobs are still recorded (`status: 'excluded'`, with
 `exclusion_reason`) so they're never re-scored on a later run, but they

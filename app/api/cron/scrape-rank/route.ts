@@ -24,16 +24,15 @@ const FETCH_LIMIT_PER_TITLE = 10
  * /scrape + /rank, never drafts or sends anything. Triggered by Vercel Cron
  * (see vercel.json) or manually with the CRON_SECRET bearer token.
  *
- * Hard requirements: US location and H1B/visa sponsorship.
- * - Location: FAIL excludes; FLAG (ambiguous) still ranks, visible marker -
- *   most US-remote postings are clear enough that FLAG should be rare, since
- *   the search is also filtered to countries=us at the source.
- * - Sponsorship: FAIL **or** FLAG excludes. Only an explicit PASS survives.
- *   This is a deliberately strict policy, not the usual FLAG-stays-visible
- *   pattern: most postings never mention sponsorship at all, which would be
- *   FLAG - and the requirement is "supports H1B sponsorship," which an
- *   unstated posting does not demonstrably satisfy. The tradeoff is fewer
- *   results: only postings that explicitly confirm sponsorship pass.
+ * Hard requirements: US location and H1B/visa sponsorship. Both use the same
+ * FAIL-excludes/FLAG-stays-ranked-with-a-marker convention as ai-job-search's
+ * local /rank location/language gates. A stricter FAIL-or-FLAG-excludes
+ * sponsorship policy was tried and reverted (2026-12-02): live-tested against
+ * 10 real postings, it excluded all 10, since most postings simply don't
+ * mention sponsorship at all (FLAG) rather than explicitly offering it
+ * (PASS) - that volume tradeoff wasn't what was wanted, so FLAG goes back to
+ * ranking-with-a-visible-marker so sponsorship gets judged per-posting
+ * instead of assumed absent.
  */
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization")
@@ -72,9 +71,7 @@ export async function GET(request: NextRequest) {
         processed++
 
         const locationFails = result.locationVerdict === "FAIL"
-        // Sponsorship excludes on FAIL *or* FLAG - stricter than location,
-        // see the function-level comment above for why.
-        const sponsorshipFails = result.sponsorshipVerdict === "FAIL" || result.sponsorshipVerdict === "FLAG"
+        const sponsorshipFails = result.sponsorshipVerdict === "FAIL"
         if (locationFails || sponsorshipFails) {
           const reason =
             locationFails && sponsorshipFails
