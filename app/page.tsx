@@ -1,5 +1,6 @@
 import { connection } from "next/server"
 import { sql, type JobRow } from "@/lib/db"
+import { PREFERRED_LOCATION_PATTERN } from "@/lib/location-preference"
 
 // Blocking dynamic render (no Suspense boundary): this dashboard isn't
 // latency-sensitive, so a per-request DB read without a loading skeleton is
@@ -28,15 +29,16 @@ export default async function Home() {
   let jobs: JobRow[] = []
   let dbError: string | null = null
   try {
-    // Display-order preference only - does not touch rank_score/rank_verdict,
-    // which stay a pure fit assessment. California (", CA" or "California")
-    // and Seattle postings sort first within the existing score ordering;
-    // everything else keeps today's score-then-recency order unchanged.
+    // Same preferred-location definition the cron route uses for its score
+    // bonus (lib/location-preference.ts) - the bonus already pushes these
+    // postings up by score, and this groups them first on top of that as a
+    // belt-and-suspenders display rule (matters for ties, or if a fork later
+    // changes/removes the score bonus without touching this file).
     jobs = (await sql`
       SELECT * FROM jobs
       WHERE status = 'ranked'
       ORDER BY
-        CASE WHEN location ~* '(,\s*CA\b)|california|seattle' THEN 0 ELSE 1 END,
+        CASE WHEN location ~* ${PREFERRED_LOCATION_PATTERN} THEN 0 ELSE 1 END,
         rank_score DESC NULLS LAST,
         created_at DESC
       LIMIT 100

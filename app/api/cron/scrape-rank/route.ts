@@ -3,6 +3,8 @@ import { sql } from "@/lib/db"
 import { getProfile } from "@/lib/profile"
 import { searchFreehire, jobKey } from "@/lib/freehire"
 import { scoreFit } from "@/lib/scoring"
+import { bandFor } from "@/lib/scoring-common"
+import { isPreferredLocation, LOCATION_SCORE_BONUS } from "@/lib/location-preference"
 
 export const maxDuration = 300 // seconds; harmless to request even on plans that cap lower
 
@@ -90,16 +92,26 @@ export async function GET(request: NextRequest) {
           continue
         }
 
+        // Preferred-location bonus (CA/Seattle/NY): added to the model's fit
+        // score, not a replacement for it - the base score and gaps/strengths
+        // still reflect actual fit, this just nudges ranking toward a stated
+        // location preference. Recorded in strengths so the boost is visible
+        // on the dashboard, not a silent reordering.
+        const boosted = isPreferredLocation(job.location)
+        const finalScore = boosted ? Math.min(100, result.score + LOCATION_SCORE_BONUS) : result.score
+        const finalVerdict = boosted ? bandFor(finalScore) : result.verdict
+        const strengths = boosted ? [...result.strengths, `Preferred location (+${LOCATION_SCORE_BONUS})`] : result.strengths
+
         await sql`
           INSERT INTO jobs (id, title, company, location, url, portal, description, posted_date, status, rank_score, rank_verdict,
                              location_verdict, sponsorship_verdict, strengths, gaps)
           VALUES (${id}, ${job.title}, ${job.company}, ${job.location}, ${job.url}, 'freehire', ${job.description ?? null},
-                  ${job.posted_at ?? null}, 'ranked', ${result.score}, ${result.verdict},
+                  ${job.posted_at ?? null}, 'ranked', ${finalScore}, ${finalVerdict},
                   ${result.locationVerdict}, ${result.sponsorshipVerdict},
-                  ${JSON.stringify(result.strengths)}, ${JSON.stringify(result.gaps)})
+                  ${JSON.stringify(strengths)}, ${JSON.stringify(result.gaps)})
           ON CONFLICT (id) DO NOTHING
         `
-        scored.push({ id, title: job.title, company: job.company, score: result.score, verdict: result.verdict })
+        scored.push({ id, title: job.title, company: job.company, score: finalScore, verdict: finalVerdict })
       }
     } catch (e) {
       errors.push({ query: title, error: e instanceof Error ? e.message : String(e) })
