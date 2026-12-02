@@ -3,6 +3,8 @@
 // profile.ts). Tailoring only ever selects/reorders/rephrases from this data
 // - it is the ground truth a tailored resume cannot go beyond.
 
+import { parseEnvJson } from "./env-json"
+
 export interface ResumeExperience {
   company: string
   title: string
@@ -39,7 +41,7 @@ export function getResumeData(): ResumeData {
   const raw = process.env.RESUME_JSON
   if (!raw) return PLACEHOLDER
   try {
-    const parsed = JSON.parse(raw) as Partial<ResumeData>
+    const parsed = parseEnvJson<Partial<ResumeData>>(raw)
     if (!parsed.name || !parsed.summary || !Array.isArray(parsed.experience)) {
       throw new Error("RESUME_JSON must include at least `name`, `summary`, and `experience`")
     }

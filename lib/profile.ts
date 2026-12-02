@@ -3,6 +3,8 @@
 // data) so it never lives in the repo the way ai-job-search's CLAUDE.md does
 // for the local workflow. Set it in Vercel's project environment variables.
 
+import { parseEnvJson } from "./env-json"
+
 export interface Profile {
   targetTitles: string[] // e.g. ["backend engineer", "platform engineer"]
   skills: string[]
@@ -25,7 +27,7 @@ export function getProfile(): Profile {
   const raw = process.env.PROFILE_JSON
   if (!raw) return PLACEHOLDER
   try {
-    const parsed = JSON.parse(raw) as Partial<Profile>
+    const parsed = parseEnvJson<Partial<Profile>>(raw)
     if (!parsed.summary || !Array.isArray(parsed.targetTitles)) {
       throw new Error("PROFILE_JSON must include at least `summary` and `targetTitles`")
     }
