@@ -75,7 +75,14 @@ npx vercel
 ```
 
 or connect the repo in the Vercel dashboard. The `crons` entry in
-`vercel.json` (daily at 08:00 UTC) only runs on Vercel's hosting, not locally
+`vercel.json` (Monday and Wednesday, 16:00 UTC — 8am PST) only runs on
+Vercel's hosting, not locally
+
+> Vercel Cron schedules are UTC-only, with no timezone/DST awareness. 16:00
+> UTC is 8am **standard** time (PST, UTC-8). Once Pacific time switches to
+> PDT (UTC-7) in spring, this will fire at 9am local instead of 8am until the
+> schedule is manually shifted to `0 15 * * 1,3` — there's no way to encode
+> "always 8am Pacific" in a single cron expression.
 or on a preview deployment's git branch other than production by default.
 
 ## Known limitations (read before trusting the shortlist)
