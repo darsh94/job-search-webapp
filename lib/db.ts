@@ -29,12 +29,14 @@ export interface JobRow {
   description: string | null
   posted_date: string | null
   deadline: string | null
-  status: "new" | "ranked" | "applied" | "expired" | "unreachable"
+  status: "new" | "ranked" | "applied" | "expired" | "unreachable" | "excluded"
   rank_score: number | null
   rank_verdict: string | null
   guard: string | null
   language_gate: string | null
   location_verdict: string | null
+  sponsorship_verdict: string | null
+  exclusion_reason: string | null
   strengths: string[] | null
   gaps: string[] | null
   created_at: string

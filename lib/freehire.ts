@@ -86,8 +86,13 @@ function htmlToText(html: string): string {
   return decodeHtmlEntities(stripped).replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim()
 }
 
-export async function searchFreehire(query: string, limit = 25): Promise<FreehireSearchResult> {
+export async function searchFreehire(
+  query: string,
+  limit = 25,
+  opts: { countries?: string[] } = {},
+): Promise<FreehireSearchResult> {
   const params = new URLSearchParams({ q: query, limit: String(limit) })
+  if (opts.countries?.length) params.set("countries", opts.countries.join(","))
   const response = await fetch(`${BASE_URL}${SEARCH_PATH}?${params.toString()}`, {
     headers: { "User-Agent": UA, Accept: "application/json" },
     signal: AbortSignal.timeout(15000),

@@ -68,6 +68,16 @@ export default async function Home() {
                 <a href={job.url} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
                   {job.title}
                 </a>
+                {job.location_verdict === "FLAG" && (
+                  <span title="Posting doesn't clearly say whether this is US-based/remote" className="ml-1.5 text-amber-600 dark:text-amber-400">
+                    ⚠ location
+                  </span>
+                )}
+                {job.sponsorship_verdict === "FLAG" && (
+                  <span title="Posting doesn't mention H1B/visa sponsorship either way" className="ml-1.5 text-amber-600 dark:text-amber-400">
+                    ⚠ sponsorship
+                  </span>
+                )}
                 <div className="text-sm text-zinc-500">
                   {job.company ?? "Unknown company"}
                   {job.location ? ` · ${job.location}` : ""}

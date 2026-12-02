@@ -49,6 +49,12 @@ export async function scoreFitAnthropic(profile: Profile, posting: Posting): Pro
 
   const toolUse = message.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use")
   if (!toolUse) throw new Error("Model did not return a report_fit_score tool call")
-  const input = toolUse.input as { score: number; strengths: string[]; gaps: string[] }
+  const input = toolUse.input as {
+    score: number
+    strengths: string[]
+    gaps: string[]
+    locationVerdict: string
+    sponsorshipVerdict: string
+  }
   return toScoreResult(input, "anthropic")
 }

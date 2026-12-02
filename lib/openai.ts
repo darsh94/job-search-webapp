@@ -34,6 +34,12 @@ export async function scoreFitOpenAI(profile: Profile, posting: Posting): Promis
   if (!toolCall || toolCall.type !== "function") {
     throw new Error("Model did not return a report_fit_score tool call")
   }
-  const input = JSON.parse(toolCall.function.arguments) as { score: number; strengths: string[]; gaps: string[] }
+  const input = JSON.parse(toolCall.function.arguments) as {
+    score: number
+    strengths: string[]
+    gaps: string[]
+    locationVerdict: string
+    sponsorshipVerdict: string
+  }
   return toScoreResult(input, "openai")
 }

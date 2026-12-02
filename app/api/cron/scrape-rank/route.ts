@@ -12,14 +12,24 @@ export const maxDuration = 300 // seconds; harmless to request even on plans tha
 // profile timed out at 60s with ~40 candidate jobs). Capped here the same
 // way the local /rank --limit defers rather than drops: anything beyond the
 // cap just isn't recorded yet, so it's picked up fresh on the next scheduled
-// run (dedup only skips jobs already in the table).
-const MAX_SCORED_PER_RUN = 10
+// run (dedup only skips jobs already in the table). The cap counts every
+// scoring call made this run, including ones that end up excluded by a veto
+// - an excluded job still cost a call, so it still counts against the budget
+// that protects the function's time limit.
+const MAX_PROCESSED_PER_RUN = 10
 const FETCH_LIMIT_PER_TITLE = 10
 
 /**
  * Discovery + ranking only - the Vercel-hosted equivalent of ai-job-search's
  * /scrape + /rank, never drafts or sends anything. Triggered by Vercel Cron
  * (see vercel.json) or manually with the CRON_SECRET bearer token.
+ *
+ * Hard requirements (US location, H1B/visa sponsorship) are vetoed the same
+ * way ai-job-search's local /rank handles location/language gates: a FAIL
+ * verdict excludes the job from ever appearing in the shortlist (status
+ * 'excluded', recorded so it isn't re-scored every run), while FLAG (the
+ * posting didn't say enough to tell either way) keeps the job ranked with
+ * the ambiguity visible rather than guessing it away.
  */
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization")
@@ -29,14 +39,19 @@ export async function GET(request: NextRequest) {
 
   const profile = getProfile()
   const scored: { id: string; title: string; company: string | null; score: number; verdict: string }[] = []
+  const excluded: { id: string; title: string; company: string | null; reason: string }[] = []
   const errors: { query: string; error: string }[] = []
+  let processed = 0
   let deferred = false
 
   outer: for (const title of profile.targetTitles) {
     try {
-      const { jobs } = await searchFreehire(title, FETCH_LIMIT_PER_TITLE)
+      // US-only at the source: freehire tags each posting's countries facet,
+      // so this is a real filter, not just a hint - cheaper than scoring a
+      // job only to veto it on location afterward.
+      const { jobs } = await searchFreehire(title, FETCH_LIMIT_PER_TITLE, { countries: ["us"] })
       for (const job of jobs) {
-        if (scored.length >= MAX_SCORED_PER_RUN) {
+        if (processed >= MAX_PROCESSED_PER_RUN) {
           deferred = true
           break outer
         }
@@ -50,11 +65,32 @@ export async function GET(request: NextRequest) {
         if (existing.length > 0) continue
 
         const result = await scoreFit(profile, { title: job.title, company: job.company, description: job.description })
+        processed++
+
+        if (result.locationVerdict === "FAIL" || result.sponsorshipVerdict === "FAIL") {
+          const reason =
+            result.locationVerdict === "FAIL" && result.sponsorshipVerdict === "FAIL"
+              ? "location and sponsorship"
+              : result.locationVerdict === "FAIL"
+                ? "location"
+                : "sponsorship"
+          await sql`
+            INSERT INTO jobs (id, title, company, location, url, portal, description, posted_date, status,
+                               location_verdict, sponsorship_verdict, exclusion_reason)
+            VALUES (${id}, ${job.title}, ${job.company}, ${job.location}, ${job.url}, 'freehire', ${job.description ?? null},
+                    ${job.posted_at ?? null}, 'excluded', ${result.locationVerdict}, ${result.sponsorshipVerdict}, ${reason})
+            ON CONFLICT (id) DO NOTHING
+          `
+          excluded.push({ id, title: job.title, company: job.company, reason })
+          continue
+        }
 
         await sql`
-          INSERT INTO jobs (id, title, company, location, url, portal, description, posted_date, status, rank_score, rank_verdict, strengths, gaps)
+          INSERT INTO jobs (id, title, company, location, url, portal, description, posted_date, status, rank_score, rank_verdict,
+                             location_verdict, sponsorship_verdict, strengths, gaps)
           VALUES (${id}, ${job.title}, ${job.company}, ${job.location}, ${job.url}, 'freehire', ${job.description ?? null},
                   ${job.posted_at ?? null}, 'ranked', ${result.score}, ${result.verdict},
+                  ${result.locationVerdict}, ${result.sponsorshipVerdict},
                   ${JSON.stringify(result.strengths)}, ${JSON.stringify(result.gaps)})
           ON CONFLICT (id) DO NOTHING
         `
@@ -65,5 +101,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ scored: scored.length, jobs: scored, errors, deferred })
+  return NextResponse.json({ scored: scored.length, jobs: scored, excluded, errors, deferred })
 }
