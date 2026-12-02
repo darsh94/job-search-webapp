@@ -1,36 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# job-search-webapp
 
-## Getting Started
+Hosted dashboard version of the discovery/ranking half of
+[ai-job-search](../ai-job-search) — `/scrape` + `/rank`, reimplemented as a
+Vercel Cron job + Postgres (Neon) + a Next.js dashboard, since the Claude Code
+CLI workflow itself can't run inside a serverless function.
 
-First, run the development server:
+**Scope — discovery and ranking only.** This never drafts a CV/cover letter,
+never compiles LaTeX, and never sends anything. Treat a "Strong Fit" entry
+here the same way you'd treat a local `/rank` shortlist: a lead to review,
+then apply manually (the local `ai-job-search` `/apply` flow stays the
+better-reviewed path for that step — drafter/reviewer agents, posting
+integrity gate, ATS text-layer verification — none of which this app
+reimplements).
+
+## What's here
+
+- `app/api/cron/scrape-rank/route.ts` — the cron target. Queries
+  freehire.me's public job API (same source `freehire-search` uses locally),
+  scores each new posting against your profile via the Anthropic API, upserts
+  into Postgres.
+- `app/page.tsx` — dashboard reading the `jobs` table, ranked highest first.
+- `lib/schema.sql` — the one table this needs.
+- `lib/profile.ts` — your candidate profile, read from an env var (never
+  committed).
+
+## Setup
+
+1. **Database.** In the Vercel dashboard, add a Postgres (Neon) database to
+   this project — this sets `DATABASE_URL` automatically. Then run the schema
+   once:
+   ```bash
+   psql "$DATABASE_URL" -f lib/schema.sql
+   ```
+2. **Anthropic API key.** Get one at console.anthropic.com (separate from
+   your Claude Code subscription/billing) and set `ANTHROPIC_API_KEY` in the
+   Vercel project's environment variables.
+3. **Cron secret.** Generate one (`openssl rand -hex 32`) and set
+   `CRON_SECRET` in the same place. Vercel Cron sends this automatically as
+   `Authorization: Bearer <value>` once it's set — this is what stops anyone
+   else from triggering the route.
+4. **Your profile.** Set `PROFILE_JSON` — see `lib/profile.ts` for the shape
+   and `.env.example` for a filled-in example. This is personal data: env var
+   only, never commit it.
+5. Copy `.env.example` to `.env.local` for local dev with the same values.
+
+## Local dev
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The dashboard at `/` will show a "could not reach the database" message until
+`DATABASE_URL` is set and the schema's been applied — that's expected, not a
+bug.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+To trigger a scrape+rank run manually (instead of waiting for the cron
+schedule in `vercel.json`):
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/scrape-rank
+```
 
-## Learn More
+## Deploy
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npx vercel
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+or connect the repo in the Vercel dashboard. The `crons` entry in
+`vercel.json` (daily at 08:00 UTC) only runs on Vercel's hosting, not locally
+or on a preview deployment's git branch other than production by default.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Known limitations (read before trusting the shortlist)
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Only one portal:** freehire.me. No LinkedIn equivalent here — LinkedIn's
+  own terms are the reason the local CLI ships that one disabled by default,
+  and scraping it from a shared serverless IP range is a worse idea than from
+  your own machine.
+- **No posting integrity gate.** The local workflow's `tools/posting_guard.py`
+  (strips hidden text, invisible characters, injection-shaped lines) has no
+  equivalent here yet — a posting's title/description go to the scoring
+  model with only the trust-boundary instruction in the system prompt, not a
+  deterministic pre-filter. Treat a result with an oddly-phrased description
+  with extra suspicion.
+- **No second-reviewer step.** `/apply` locally runs a drafter *and* a
+  reviewer agent. This app's scoring is a single model call, same as local
+  `/rank` (which is explicitly a triage score, not a final evaluation) — not
+  a reason to skip `/apply`'s full evaluation before acting on a result here.
