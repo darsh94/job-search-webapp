@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { getProfile } from "@/lib/profile"
 import { searchFreehire, jobKey } from "@/lib/freehire"
-import { scoreFit } from "@/lib/anthropic"
+import { scoreFit } from "@/lib/scoring"
 
 export const maxDuration = 60 // seconds; Vercel's cap on the Hobby plan
 

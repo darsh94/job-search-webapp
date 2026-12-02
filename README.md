@@ -35,6 +35,12 @@ reimplements).
 2. **Anthropic API key.** Get one at console.anthropic.com (separate from
    your Claude Code subscription/billing) and set `ANTHROPIC_API_KEY` in the
    Vercel project's environment variables.
+   - Optional: also set `OPENAI_API_KEY` (platform.openai.com) to enable an
+     automatic fallback for scoring when Anthropic reports it's
+     rate-limited, overloaded, or out of credit (`lib/scoring.ts`). Any other
+     kind of Anthropic error (bad request, a bug on our side) is not
+     silently masked by the fallback - it fails loudly instead. Leave this
+     unset if you'd rather a real Anthropic outage just fail the run.
 3. **Cron secret.** Generate one (`openssl rand -hex 32`) and set
    `CRON_SECRET` in the same place. Vercel Cron sends this automatically as
    `Authorization: Bearer <value>` once it's set — this is what stops anyone

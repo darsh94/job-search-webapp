@@ -12,6 +12,7 @@
     "@anthropic-ai/sdk": "^1.16.0",
     "@neondatabase/serverless": "^1.2.2",
     "next": "16.4.6",
+    "openai": "^7.68.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
