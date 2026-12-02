@@ -28,10 +28,17 @@ export default async function Home() {
   let jobs: JobRow[] = []
   let dbError: string | null = null
   try {
+    // Display-order preference only - does not touch rank_score/rank_verdict,
+    // which stay a pure fit assessment. California (", CA" or "California")
+    // and Seattle postings sort first within the existing score ordering;
+    // everything else keeps today's score-then-recency order unchanged.
     jobs = (await sql`
       SELECT * FROM jobs
       WHERE status = 'ranked'
-      ORDER BY rank_score DESC NULLS LAST, created_at DESC
+      ORDER BY
+        CASE WHEN location ~* '(,\s*CA\b)|california|seattle' THEN 0 ELSE 1 END,
+        rank_score DESC NULLS LAST,
+        created_at DESC
       LIMIT 100
     `) as unknown as JobRow[]
   } catch (e) {
