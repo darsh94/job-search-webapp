@@ -81,11 +81,19 @@ export default async function Home() {
                   <div className="mt-1 text-xs text-zinc-500">- {job.gaps.join("; ")}</div>
                 )}
               </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${verdictColor(job.rank_verdict)}`}>
                   {job.rank_verdict ?? "unscored"}
                 </span>
                 <span className="text-xs text-zinc-400">{job.rank_score ?? "—"}/100</span>
+                <a
+                  href={job.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-md bg-zinc-900 px-3 py-1 text-xs font-medium text-white hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+                >
+                  Apply →
+                </a>
               </div>
             </div>
           </li>
