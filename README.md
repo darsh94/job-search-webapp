@@ -15,8 +15,9 @@ ATS text-layer verification — none of which this app reimplements).
 
 ## What's here
 
-- `app/api/cron/scrape-rank/route.ts` — the cron target. Queries
-  freehire.me's public job API (same source `freehire-search` uses locally),
+- `app/api/cron/scrape-rank/route.ts` — the cron target. Queries two
+  sources — freehire.me's public job API (same one `freehire-search` uses
+  locally) and nextplay.so's opportunities API (see `lib/nextplay.ts`) —
   scores each new posting against your profile via the Anthropic API, upserts
   into Postgres.
 - `app/api/jobs/[id]/tailor/route.ts` — generates a tailored resume PDF
@@ -147,10 +148,17 @@ than production by default.
 
 ## Known limitations (read before trusting the shortlist)
 
-- **Only one portal:** freehire.me. No LinkedIn equivalent here — LinkedIn's
-  own terms are the reason the local CLI ships that one disabled by default,
-  and scraping it from a shared serverless IP range is a worse idea than from
-  your own machine.
+- **Two portals, both best-effort.** freehire.me has a documented-enough
+  public API. nextplay.so does not — `lib/nextplay.ts`'s endpoint and query
+  params were reverse-engineered from the site's own JS bundles
+  (2026-12-04), not from published docs. It's the same kind of "a public API
+  the site's own frontend calls unauthenticated" as freehire, but with no
+  stability guarantee: nextplay can change its internal API shape at any
+  time with no notice, which would show up as every `nextplay` search
+  silently returning errors in the cron response's `errors` array. No
+  LinkedIn equivalent here either — LinkedIn's own terms are the reason the
+  local CLI ships that one disabled by default, and scraping it from a
+  shared serverless IP range is a worse idea than from your own machine.
 - **No posting integrity gate.** The local workflow's `tools/posting_guard.py`
   (strips hidden text, invisible characters, injection-shaped lines) has no
   equivalent here yet — a posting's title/description go to the scoring
